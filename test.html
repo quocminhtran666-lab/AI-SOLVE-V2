@@ -1,0 +1,51 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm tra AI SOLVE</title>
+</head>
+<body>
+  <h2>KIỂM TRA GEMINI</h2>
+
+  <textarea id="question" rows="5" style="width:100%">Giải phương trình: 2x + 5 = 15</textarea>
+
+  <br><br>
+  <button onclick="solve()">Gửi đề cho AI</button>
+
+  <h3>Kết quả:</h3>
+  <pre id="result">Chưa có kết quả</pre>
+
+  <script>
+    async function solve() {
+      const result = document.getElementById("result");
+      result.textContent = "Đang gửi đề cho Gemini...";
+
+      try {
+        const response = await fetch(
+          "https://ai-solve-v2.onrender.com/api/solve",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              text: document.getElementById("question").value
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        result.textContent = data.success
+          ? data.answer
+          : "Lỗi: " + data.message;
+
+      } catch (error) {
+        result.textContent = "Không kết nối được backend: " + error.message;
+      }
+    }
+  </script>
+</body>
+</html>
