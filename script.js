@@ -3,8 +3,10 @@
 
 // ======================================
 // AI SOLVE - FRONTEND CONTROLLER
-// VERSION 1.0
+// VERSION 2.0
 // ======================================
+
+const API_URL = "https://ai-solve-v2.onrender.com/api/solve";
 
 const taskLink = document.getElementById("taskLink");
 const taskText = document.getElementById("taskText");
@@ -29,8 +31,16 @@ taskImage.addEventListener("change", function () {
   }
 
   if (!file.type.startsWith("image/")) {
-    alert("Vui lòng chọn một file hình ảnh.");
+    alert("Vui lòng chọn file hình ảnh.");
     this.value = "";
+    selectedImage = null;
+    return;
+  }
+
+  if (file.size > 7 * 1024 * 1024) {
+    alert("Ảnh quá lớn. Vui lòng chọn ảnh dưới 7MB.");
+    this.value = "";
+    selectedImage = null;
     return;
   }
 
@@ -52,15 +62,20 @@ taskImage.addEventListener("change", function () {
 });
 
 // ======================================
-// GET INPUT DATA
+// CONVERT IMAGE TO BASE64
 // ======================================
 
-function getTaskData() {
-  return {
-    link: taskLink.value.trim(),
-    text: taskText.value.trim(),
-    image: selectedImage
-  };
+function convertImageToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(
+      new Error("Không thể đọc ảnh.")
+    );
+
+    reader.readAsDataURL(file);
+  });
 }
 
 // ======================================
@@ -81,31 +96,89 @@ function showResult(title, message) {
 }
 
 // ======================================
-// SOLVE BUTTON
+// SOLVE WITH GEMINI
 // ======================================
 
-solveBtn.addEventListener("click", function () {
-  const data = getTaskData();
+async function solveTask() {
+  const text = taskText.value.trim();
+  const link = taskLink.value.trim();
 
-  if (!data.link && !data.text && !data.image) {
-    alert("Hãy nhập link, nội dung hoặc tải ảnh đề bài.");
+  if (!text && !selectedImage && !link) {
+    alert("Hãy nhập đề bài hoặc tải ảnh.");
     return;
   }
 
+  // Link OLM chưa được tích hợp đọc tự động
+  if (link && !text && !selectedImage) {
+    showResult(
+      "Chưa hỗ trợ đọc link",
+      "Hiện tại anh hãy sao chép nội dung đề bài từ link và dán vào ô nhập đề, hoặc tải ảnh đề bài lên."
+    );
+    return;
+  }
+
+  solveBtn.disabled = true;
+  solveBtn.textContent = "ĐANG GIẢI...";
+  
   showResult(
-    "Đã tiếp nhận dữ liệu",
-    "Giao diện đã nhận thông tin. Chức năng kết nối AI sẽ được bổ sung ở bước tiếp theo."
+    "AI SOLVE đang xử lý",
+    "Đang gửi đề bài đến Gemini. Vui lòng chờ..."
   );
 
-  console.log("AI SOLVE INPUT:", {
-    link: data.link,
-    text: data.text,
-    image: data.image
-  });
-});
+  try {
+    let imageData = null;
+
+    if (selectedImage) {
+      imageData = await convertImageToBase64(selectedImage);
+    }
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        text: text,
+        image: imageData,
+        url: link
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.message || "Không thể giải bài."
+      );
+    }
+
+    showResult(
+      "KẾT QUẢ GIẢI BÀI",
+      data.answer
+    );
+
+  } catch (error) {
+    console.error("AI SOLVE ERROR:", error);
+
+    showResult(
+      "Không thể giải bài",
+      error.message || "Đã xảy ra lỗi kết nối."
+    );
+
+  } finally {
+    solveBtn.disabled = false;
+    solveBtn.textContent = "PHÂN TÍCH ĐỀ";
+  }
+}
+
+// ======================================
+// SOLVE BUTTON
+// ======================================
+
+solveBtn.addEventListener("click", solveTask);
 
 // ======================================
 // INITIALIZE
 // ======================================
 
-console.log("AI SOLVE VERSION 1.0 READY");
+console.log("AI SOLVE VERSION 2.0 READY");
