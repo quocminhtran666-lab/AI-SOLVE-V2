@@ -1,4 +1,5 @@
 
+
 "use strict";
 
 const express = require("express");
@@ -8,54 +9,153 @@ require("dotenv").config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Cho phép website gửi yêu cầu đến backend
-app.use(cors({
-  origin: "*"
-}));
-
+app.use(cors({ origin: "*" }));
 app.use(express.json({ limit: "10mb" }));
 
 // Kiểm tra backend
 app.get("/", (req, res) => {
   res.json({
     status: "success",
-    message: "AI SOLVE Backend is running!"
+    message: "AI SOLVE Backend is running!",
+    ai: "Gemini"
   });
 });
 
-// API phân tích đề bài (sẽ kết nối AI ở bước tiếp theo)
+// AI giải đề bằng Gemini
 app.post("/api/solve", async (req, res) => {
   try {
     const { text, image, url } = req.body;
 
-    if (!text && !image && !url) {
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({
+        success: false,
+        message: "Chưa cấu hình GEMINI_API_KEY trên Render."
+      });
+    }
+
+    if (!text && !image) {
       return res.status(400).json({
         success: false,
-        message: "Vui lòng cung cấp đề bài."
+        message: "Vui lòng nhập đề bài hoặc tải ảnh."
+      });
+    }
+
+    if (url && !text && !image) {
+      return res.status(400).json({
+        success: false,
+        message: "Chức năng đọc đề từ đường link chưa được tích hợp."
+      });
+    }
+
+    const parts = [];
+
+    parts.push({
+      text: `Bạn là AI SOLVE, trợ lý giải bài tập.
+Hãy đọc kỹ đề bài và giải chính xác bằng tiếng Việt.
+Trình bày:
+1. Phân tích đề.
+2. Công thức hoặc kiến thức cần dùng.
+3. Các bước giải.
+4. Đáp án cuối cùng.
+Nếu đề thiếu dữ kiện hoặc ảnh không rõ, hãy nói rõ, không tự bịa đáp án.
+
+ĐỀ BÀI:
+${text || "Hãy đọc và giải bài tập trong ảnh."}`
+    });
+
+    // Xử lý ảnh Base64
+    if (image) {
+      let base64 = image;
+      let mimeType = "image/jpeg";
+
+      if (image.startsWith("data:")) {
+        const match = image.match(
+          /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/
+        );
+
+        if (!match) {
+          return res.status(400).json({
+            success: false,
+            message: "Định dạng ảnh không hợp lệ."
+          });
+        }
+
+        mimeType = match[1];
+        base64 = match[2];
+      }
+
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Chỉ hỗ trợ ảnh JPG, PNG và WEBP."
+        });
+      }
+
+      parts.push({
+        inline_data: {
+          mime_type: mimeType,
+          data: base64
+        }
+      });
+    }
+
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts }]
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Gemini API error:", data);
+
+      return res.status(response.status).json({
+        success: false,
+        message: data.error?.message || "Gemini không thể xử lý yêu cầu."
+      });
+    }
+
+    const answer = data.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || "")
+      .join("\n")
+      .trim();
+
+    if (!answer) {
+      return res.status(502).json({
+        success: false,
+        message: "Gemini chưa trả về lời giải."
       });
     }
 
     res.json({
       success: true,
-      message: "Đã nhận dữ liệu đề bài.",
-      received: {
-        text: Boolean(text),
-        image: Boolean(image),
-        url: Boolean(url)
-      }
+      message: "Giải bài thành công!",
+      answer
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Server error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Lỗi máy chủ."
+      message: "Lỗi máy chủ khi giải bài."
     });
   }
 });
 
-// Khởi động máy chủ
 app.listen(PORT, () => {
   console.log(`AI SOLVE running on port ${PORT}`);
 });
