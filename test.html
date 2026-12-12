@@ -1,51 +1,261 @@
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kiểm tra AI SOLVE</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI SOLVE - Test</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #101827;
+      color: white;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: auto;
+    }
+
+    h1 {
+      text-align: center;
+      color: #60a5fa;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #aab6ca;
+      margin-bottom: 25px;
+    }
+
+    .panel {
+      background: #1c293b;
+      padding: 18px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #40516a;
+      border-radius: 9px;
+      background: #101827;
+      color: white;
+      font-size: 15px;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    input {
+      margin-bottom: 10px;
+    }
+
+    input[type="file"] {
+      background: transparent;
+      border: none;
+      padding: 5px 0;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 10px;
+      background: #3b82f6;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #result {
+      display: none;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.7;
+      background: #1c293b;
+      padding: 18px;
+      border-radius: 12px;
+      margin-top: 20px;
+    }
+
+    #status {
+      text-align: center;
+      color: #93c5fd;
+      margin-top: 15px;
+    }
+
+    #preview {
+      display: none;
+      max-width: 100%;
+      max-height: 250px;
+      object-fit: contain;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+  </style>
 </head>
+
 <body>
-  <h2>KIỂM TRA GEMINI</h2>
+  <div class="container">
 
-  <textarea id="question" rows="5" style="width:100%">Giải phương trình: 2x + 5 = 15</textarea>
+    <h1>AI SOLVE</h1>
+    <p class="subtitle">Trợ lý giải bài tập thông minh - SMART MODE</p>
 
-  <br><br>
-  <button onclick="solve()">Gửi đề cho AI</button>
+    <div class="panel">
+      <label>1. Nhập đề bài</label>
+      <textarea
+        id="taskText"
+        placeholder="Nhập nội dung bài tập tại đây..."
+      ></textarea>
+    </div>
 
-  <h3>Kết quả:</h3>
-  <pre id="result">Chưa có kết quả</pre>
+    <div class="panel">
+      <label>2. Dán link bài tập công khai</label>
+      <input
+        type="url"
+        id="taskLink"
+        placeholder="https://example.com/bai-tap"
+      >
+    </div>
+
+    <div class="panel">
+      <label>3. Tải ảnh đề bài</label>
+      <input
+        type="file"
+        id="taskImage"
+        accept="image/jpeg,image/png,image/webp"
+      >
+      <img id="preview" alt="Ảnh đề bài">
+    </div>
+
+    <button id="solveBtn">PHÂN TÍCH ĐỀ BÀI</button>
+
+    <div id="status"></div>
+
+    <div id="result"></div>
+
+  </div>
 
   <script>
-    async function solve() {
-      const result = document.getElementById("result");
-      result.textContent = "Đang gửi đề cho Gemini...";
+    const API_URL =
+      "https://ai-solve-v2.onrender.com/api/solve";
+
+    const taskText = document.getElementById("taskText");
+    const taskLink = document.getElementById("taskLink");
+    const taskImage = document.getElementById("taskImage");
+    const preview = document.getElementById("preview");
+    const solveBtn = document.getElementById("solveBtn");
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+
+    let imageData = "";
+
+    // Xem trước ảnh
+    taskImage.addEventListener("change", () => {
+      const file = taskImage.files[0];
+
+      imageData = "";
+
+      if (!file) {
+        preview.style.display = "none";
+        return;
+      }
+
+      if (file.size > 6 * 1024 * 1024) {
+        alert("Ảnh tối đa 6MB.");
+        taskImage.value = "";
+        preview.style.display = "none";
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        imageData = reader.result;
+        preview.src = imageData;
+        preview.style.display = "block";
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    // Gửi yêu cầu giải bài
+    solveBtn.addEventListener("click", async () => {
+      const text = taskText.value.trim();
+      const url = taskLink.value.trim();
+
+      if (!text && !url && !imageData) {
+        alert("Hãy nhập đề bài, link hoặc tải ảnh.");
+        return;
+      }
+
+      solveBtn.disabled = true;
+      solveBtn.textContent = "ĐANG PHÂN TÍCH...";
+      status.textContent = "AI SOLVE đang xử lý...";
+      result.style.display = "none";
 
       try {
-        const response = await fetch(
-          "https://ai-solve-v2.onrender.com/api/solve",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              text: document.getElementById("question").value
-            })
-          }
-        );
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            text,
+            url,
+            image: imageData
+          })
+        });
 
         const data = await response.json();
 
-        result.textContent = data.success
-          ? data.answer
-          : "Lỗi: " + data.message;
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Không thể xử lý bài tập."
+          );
+        }
+
+        result.textContent = data.answer;
+        result.style.display = "block";
+        status.textContent =
+          "Hoàn thành - " + (data.model || "Gemini");
 
       } catch (error) {
-        result.textContent = "Không kết nối được backend: " + error.message;
+        status.textContent = "Có lỗi xảy ra.";
+        result.textContent = error.message;
+        result.style.display = "block";
+
+      } finally {
+        solveBtn.disabled = false;
+        solveBtn.textContent = "PHÂN TÍCH ĐỀ BÀI";
       }
-    }
+    });
   </script>
 </body>
 </html>
