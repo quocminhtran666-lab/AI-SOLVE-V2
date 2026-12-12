@@ -1,6 +1,7 @@
 
 
 
+
 "use strict";
 
 const express = require("express");
@@ -13,12 +14,16 @@ const PORT = process.env.PORT || 3000;
 app.use(cors({ origin: "*" }));
 app.use(express.json({ limit: "10mb" }));
 
+// MODEL GEMINI
+const MODEL = "gemini-3.5-flash-lite";
+
 // Kiểm tra backend
 app.get("/", (req, res) => {
   res.json({
     status: "success",
     message: "AI SOLVE Backend is running!",
     ai: "Gemini",
+    model: MODEL,
     mode: "SMART"
   });
 });
@@ -40,18 +45,13 @@ app.post("/api/solve", async (req, res) => {
     if (!text && !image) {
       return res.status(400).json({
         success: false,
-        message: "Vui lòng cung cấp đề bài hoặc ảnh."
+        message: url
+          ? "Chức năng đọc link chưa được tích hợp."
+          : "Vui lòng cung cấp đề bài hoặc ảnh."
       });
     }
 
-    if (url && !text && !image) {
-      return res.status(400).json({
-        success: false,
-        message: "Chức năng đọc link chưa được tích hợp."
-      });
-    }
-
-    // Hướng dẫn AI tự điều chỉnh cách giải
+    // SMART MODE PROMPT
     const parts = [{
       text: `Bạn là AI SOLVE, trợ lý giải bài tập thông minh.
 
@@ -93,7 +93,7 @@ QUY TẮC:
 ${text || "Hãy đọc nội dung trong ảnh và giải bài tập."}`
     }];
 
-    // Xử lý ảnh
+    // XỬ LÝ ẢNH
     if (image) {
       let base64 = image;
       let mimeType = "image/jpeg";
@@ -131,13 +131,9 @@ ${text || "Hãy đọc nội dung trong ảnh và giải bài tập."}`
       });
     }
 
-    // Model Gemini
-    const model =
-      process.env.GEMINI_MODEL || "gemini-2.5-flash";
-
-    // Gửi yêu cầu đến Gemini
+    // GỬI YÊU CẦU ĐẾN GEMINI 3.5 FLASH LITE
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -182,6 +178,7 @@ ${text || "Hãy đọc nội dung trong ảnh và giải bài tập."}`
       success: true,
       message: "Giải bài thành công!",
       mode: "SMART",
+      model: MODEL,
       answer
     });
 
@@ -195,7 +192,8 @@ ${text || "Hãy đọc nội dung trong ảnh và giải bài tập."}`
   }
 });
 
-// Khởi động server
+// KHỞI ĐỘNG SERVER
 app.listen(PORT, () => {
   console.log(`AI SOLVE SMART running on port ${PORT}`);
+  console.log(`Gemini model: ${MODEL}`);
 });
