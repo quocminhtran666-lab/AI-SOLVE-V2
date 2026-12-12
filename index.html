@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1020">
+  <title>AI SOLVE - Trợ lý học tập</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="header">
+    <a class="logo" href="#">
+      <span class="logo-icon">✦</span>
+      <span>AI <b>SOLVE</b></span>
+    </a>
+    <span class="status"><i></i> SYSTEM ONLINE</span>
+  </header>
+
+  <main class="container">
+
+    <section class="hero">
+      <div class="tag">AI HOMEWORK ASSISTANT</div>
+      <h1>Giải bài tập<br><span>thông minh hơn.</span></h1>
+      <p>Phân tích, giải thích và hỗ trợ xử lý bài tập bằng trí tuệ nhân tạo.</p>
+    </section>
+
+    <section class="workspace">
+
+      <div class="section-heading">
+        <div>
+          <h2>Bài tập của bạn</h2>
+          <p>Nhập liên kết hoặc cung cấp nội dung đề bài.</p>
+        </div>
+        <span class="step">01 / INPUT</span>
+      </div>
+
+      <label for="taskLink">LIÊN KẾT BÀI TẬP OLM</label>
+      <div class="link-box">
+        <span>↗</span>
+        <input id="taskLink" type="url"
+          placeholder="https://olm.vn/...">
+      </div>
+
+      <div class="divider"><span>HOẶC NHẬP ĐỀ BÀI</span></div>
+
+      <label for="taskText">NỘI DUNG CÂU HỎI</label>
+      <textarea id="taskText"
+        placeholder="Dán nội dung bài tập vào đây..."></textarea>
+
+      <label class="upload-area" for="taskImage">
+        <span class="upload-icon">＋</span>
+        <strong>Tải ảnh đề bài</strong>
+        <small>Chọn ảnh từ thiết bị của bạn</small>
+        <input id="taskImage" type="file"
+          accept="image/*" hidden>
+      </label>
+
+      <div id="imagePreview" class="image-preview"></div>
+
+      <button id="solveBtn" class="solve-button">
+        <span>✦</span> PHÂN TÍCH BÀI TẬP
+      </button>
+
+      <p class="notice">
+        AI sẽ hỗ trợ phân tích nội dung được cung cấp.
+        Dán link không đồng nghĩa với việc AI đã truy cập được OLM.
+      </p>
+    </section>
+
+    <section class="result-section">
+      <div class="section-heading">
+        <div>
+          <h2>Kết quả phân tích</h2>
+          <p>Lời giải sẽ xuất hiện tại đây.</p>
+        </div>
+        <span class="step">02 / RESULT</span>
+      </div>
+
+      <div id="result" class="result-box">
+        <div class="empty-icon">✧</div>
+        <strong>Chưa có kết quả</strong>
+        <p>Hãy cung cấp đề bài để bắt đầu.</p>
+      </div>
+    </section>
+
+    <section class="workflow">
+      <h2>Quy trình AI SOLVE</h2>
+      <div class="workflow-item">
+        <span>01</span>
+        <div><strong>Tiếp nhận đề bài</strong><small>Link, văn bản hoặc hình ảnh.</small></div>
+      </div>
+      <div class="workflow-item">
+        <span>02</span>
+        <div><strong>AI phân tích</strong><small>Nhận diện và giải quyết câu hỏi.</small></div>
+      </div>
+      <div class="workflow-item">
+        <span>03</span>
+        <div><strong>Kiểm tra kết quả</strong><small>Người dùng xem lại trước khi sử dụng.</small></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="logo"><span class="logo-icon">✦</span> AI <b>SOLVE</b></div>
+    <p>SMARTER LEARNING WITH AI</p>
+    <small>Version 1.0 · 2026</small>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
