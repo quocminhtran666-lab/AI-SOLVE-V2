@@ -1,5 +1,6 @@
 
 
+
 "use strict";
 
 const express = require("express");
@@ -17,11 +18,12 @@ app.get("/", (req, res) => {
   res.json({
     status: "success",
     message: "AI SOLVE Backend is running!",
-    ai: "Gemini"
+    ai: "Gemini",
+    mode: "SMART"
   });
 });
 
-// AI giải đề bằng Gemini
+// AI SOLVE - SMART MODE
 app.post("/api/solve", async (req, res) => {
   try {
     const { text, image, url } = req.body;
@@ -38,36 +40,60 @@ app.post("/api/solve", async (req, res) => {
     if (!text && !image) {
       return res.status(400).json({
         success: false,
-        message: "Vui lòng nhập đề bài hoặc tải ảnh."
+        message: "Vui lòng cung cấp đề bài hoặc ảnh."
       });
     }
 
     if (url && !text && !image) {
       return res.status(400).json({
         success: false,
-        message: "Chức năng đọc đề từ đường link chưa được tích hợp."
+        message: "Chức năng đọc link chưa được tích hợp."
       });
     }
 
-    const parts = [];
+    // Hướng dẫn AI tự điều chỉnh cách giải
+    const parts = [{
+      text: `Bạn là AI SOLVE, trợ lý giải bài tập thông minh.
 
-parts.push({
-  text: `Bạn là AI SOLVE, chuyên giải bài tập.
+CHẾ ĐỘ SMART:
+Tự nhận diện dạng bài và chọn cách trả lời phù hợp.
 
-YÊU CẦU:
-- Ưu tiên đưa ra đáp án chính xác, ngắn gọn.
-- Không phân tích đề bài.
+1. TRẮC NGHIỆM:
+- Ưu tiên ghi đáp án A, B, C hoặc D.
+- Kèm nội dung đáp án nếu cần.
+- Không giải thích dài dòng.
+
+2. TOÁN HỌC:
+- Đưa ra phép tính cần thiết.
+- Trình bày ngắn gọn.
+- Ghi đáp án cuối cùng rõ ràng.
+
+3. TỰ LUẬN:
+- Giải đầy đủ các ý quan trọng.
+- Không bỏ qua lập luận cần thiết.
+- Không diễn giải lan man.
+
+4. LÝ THUYẾT:
+- Trả lời trực tiếp trọng tâm.
 - Không nhắc lại đề bài.
-- Không trình bày công thức dài dòng.
-- Không thêm lời chào hoặc kết luận thừa.
-- Với trắc nghiệm: chỉ cần ghi đáp án và nội dung lựa chọn.
-- Với tự luận: ghi kết quả, kèm các bước tính tối thiểu nếu cần.
-- Nếu không đủ dữ kiện, nói rõ điều đó.
+- Không thêm thông tin thừa.
+
+5. BÀI KHÓ:
+- Tăng mức độ giải thích khi cần.
+- Ưu tiên độ chính xác hơn độ ngắn.
+
+QUY TẮC:
+- Không chào hỏi.
+- Không tự bịa dữ kiện.
+- Nếu đề thiếu thông tin, nói rõ.
+- Chỉ đưa ra kết quả khi có đủ căn cứ.
+- Sử dụng tiếng Việt.
 
 ĐỀ BÀI:
-${text || "Hãy đọc và giải bài tập trong ảnh."}`
-});
-    // Xử lý ảnh Base64
+${text || "Hãy đọc nội dung trong ảnh và giải bài tập."}`
+    }];
+
+    // Xử lý ảnh
     if (image) {
       let base64 = image;
       let mimeType = "image/jpeg";
@@ -88,7 +114,9 @@ ${text || "Hãy đọc và giải bài tập trong ảnh."}`
         base64 = match[2];
       }
 
-      if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+      if (
+        !["image/jpeg", "image/png", "image/webp"].includes(mimeType)
+      ) {
         return res.status(400).json({
           success: false,
           message: "Chỉ hỗ trợ ảnh JPG, PNG và WEBP."
@@ -103,8 +131,11 @@ ${text || "Hãy đọc và giải bài tập trong ảnh."}`
       });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    // Model Gemini
+    const model =
+      process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
+    // Gửi yêu cầu đến Gemini
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
@@ -114,7 +145,11 @@ ${text || "Hãy đọc và giải bài tập trong ảnh."}`
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          contents: [{ parts }]
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 2048
+          }
         })
       }
     );
@@ -124,9 +159,10 @@ ${text || "Hãy đọc và giải bài tập trong ảnh."}`
     if (!response.ok) {
       console.error("Gemini API error:", data);
 
-      return res.status(response.status).json({
+      return res.status(502).json({
         success: false,
-        message: data.error?.message || "Gemini không thể xử lý yêu cầu."
+        message:
+          data.error?.message || "Gemini không thể xử lý yêu cầu."
       });
     }
 
@@ -142,22 +178,24 @@ ${text || "Hãy đọc và giải bài tập trong ảnh."}`
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: "Giải bài thành công!",
+      mode: "SMART",
       answer
     });
 
   } catch (error) {
     console.error("Server error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Lỗi máy chủ khi giải bài."
     });
   }
 });
 
+// Khởi động server
 app.listen(PORT, () => {
-  console.log(`AI SOLVE running on port ${PORT}`);
+  console.log(`AI SOLVE SMART running on port ${PORT}`);
 });
