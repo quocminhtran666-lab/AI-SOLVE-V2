@@ -51,20 +51,22 @@ app.post("/api/solve", async (req, res) => {
 
     const parts = [];
 
-    parts.push({
-      text: `Bạn là AI SOLVE, trợ lý giải bài tập.
-Hãy đọc kỹ đề bài và giải chính xác bằng tiếng Việt.
-Trình bày:
-1. Phân tích đề.
-2. Công thức hoặc kiến thức cần dùng.
-3. Các bước giải.
-4. Đáp án cuối cùng.
-Nếu đề thiếu dữ kiện hoặc ảnh không rõ, hãy nói rõ, không tự bịa đáp án.
+parts.push({
+  text: `Bạn là AI SOLVE, chuyên giải bài tập.
+
+YÊU CẦU:
+- Ưu tiên đưa ra đáp án chính xác, ngắn gọn.
+- Không phân tích đề bài.
+- Không nhắc lại đề bài.
+- Không trình bày công thức dài dòng.
+- Không thêm lời chào hoặc kết luận thừa.
+- Với trắc nghiệm: chỉ cần ghi đáp án và nội dung lựa chọn.
+- Với tự luận: ghi kết quả, kèm các bước tính tối thiểu nếu cần.
+- Nếu không đủ dữ kiện, nói rõ điều đó.
 
 ĐỀ BÀI:
 ${text || "Hãy đọc và giải bài tập trong ảnh."}`
-    });
-
+});
     // Xử lý ảnh Base64
     if (image) {
       let base64 = image;
