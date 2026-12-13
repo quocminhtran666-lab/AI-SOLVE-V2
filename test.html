@@ -1,11 +1,38 @@
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
   <title>AI SOLVE - Test</title>
+
+  <!-- MathJax: hiển thị công thức toán học -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      },
+      chtml: {
+        scale: 1,
+        matchFontHeight: false
+      },
+      startup: {
+        typeset: false
+      }
+    };
+  </script>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
   <style>
     * {
@@ -14,26 +41,33 @@
 
     body {
       margin: 0;
-      padding: 20px;
-      font-family: Arial, sans-serif;
+      padding: 18px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, Arial, sans-serif;
       background: #101827;
-      color: white;
+      color: #f1f5f9;
+      line-height: 1.6;
     }
 
     .container {
-      max-width: 650px;
+      width: 100%;
+      max-width: 720px;
       margin: auto;
     }
 
     h1 {
       text-align: center;
       color: #60a5fa;
+      font-size: 30px;
+      margin: 10px 0 5px;
+      letter-spacing: 1px;
     }
 
     .subtitle {
       text-align: center;
       color: #aab6ca;
-      margin-bottom: 25px;
+      margin: 0 0 25px;
+      font-size: 14px;
     }
 
     .panel {
@@ -41,12 +75,14 @@
       padding: 18px;
       border-radius: 14px;
       margin-bottom: 16px;
+      border: 1px solid #293b52;
     }
 
     label {
       display: block;
-      font-weight: bold;
+      font-weight: 700;
       margin-bottom: 10px;
+      color: #dbeafe;
     }
 
     textarea,
@@ -57,13 +93,19 @@
       border-radius: 9px;
       background: #101827;
       color: white;
-      font-size: 15px;
+      font-size: 16px;
+      font-family: inherit;
       outline: none;
     }
 
     textarea {
-      min-height: 110px;
+      min-height: 120px;
       resize: vertical;
+    }
+
+    textarea:focus,
+    input:focus {
+      border-color: #60a5fa;
     }
 
     input {
@@ -74,6 +116,7 @@
       background: transparent;
       border: none;
       padding: 5px 0;
+      font-size: 14px;
     }
 
     button {
@@ -84,8 +127,13 @@
       background: #3b82f6;
       color: white;
       font-size: 16px;
-      font-weight: bold;
+      font-weight: 700;
       cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:active {
+      transform: scale(0.98);
     }
 
     button:disabled {
@@ -93,30 +141,171 @@
       cursor: not-allowed;
     }
 
-    #result {
-      display: none;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-height: 1.7;
-      background: #1c293b;
-      padding: 18px;
-      border-radius: 12px;
-      margin-top: 20px;
-    }
-
     #status {
       text-align: center;
       color: #93c5fd;
       margin-top: 15px;
+      font-size: 14px;
+    }
+
+    #result {
+      display: none;
+      margin-top: 20px;
+      padding: 20px;
+      border-radius: 14px;
+      background: #1c293b;
+      border: 1px solid #33465e;
+      color: #f1f5f9;
+      font-size: 16px;
+      line-height: 1.85;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+
+    /* Markdown */
+    #result h1,
+    #result h2,
+    #result h3,
+    #result h4 {
+      text-align: left;
+      color: #93c5fd;
+      margin: 22px 0 10px;
+      letter-spacing: 0;
+    }
+
+    #result h1 {
+      font-size: 23px;
+    }
+
+    #result h2 {
+      font-size: 21px;
+    }
+
+    #result h3 {
+      font-size: 18px;
+    }
+
+    #result p {
+      margin: 10px 0;
+    }
+
+    #result strong {
+      color: #bfdbfe;
+      font-weight: 750;
+    }
+
+    #result ul,
+    #result ol {
+      padding-left: 25px;
+      margin: 10px 0;
+    }
+
+    #result li {
+      margin: 6px 0;
+    }
+
+    #result blockquote {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border-left: 4px solid #60a5fa;
+      background: #263950;
+      border-radius: 5px;
+    }
+
+    #result hr {
+      border: none;
+      border-top: 1px solid #40516a;
+      margin: 20px 0;
+    }
+
+    #result table {
+      border-collapse: collapse;
+      width: 100%;
+      min-width: 420px;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+
+    #result th,
+    #result td {
+      border: 1px solid #40516a;
+      padding: 9px;
+      text-align: left;
+    }
+
+    #result th {
+      background: #263950;
+      color: #bfdbfe;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    #result pre {
+      background: #101827;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    #result code {
+      background: #101827;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+
+    #result pre code {
+      padding: 0;
+    }
+
+    /* Công thức toán */
+    #result mjx-container {
+      color: #ffffff !important;
+      max-width: 100%;
+    }
+
+    #result mjx-container[display="true"] {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 10px 0;
+      margin: 14px 0 !important;
     }
 
     #preview {
       display: none;
       max-width: 100%;
-      max-height: 250px;
+      max-height: 280px;
       object-fit: contain;
       margin-top: 12px;
       border-radius: 8px;
+    }
+
+    .result-heading {
+      color: #60a5fa;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #40516a;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 12px;
+      }
+
+      #result {
+        padding: 15px;
+        font-size: 15px;
+      }
+
+      h1 {
+        font-size: 27px;
+      }
     }
   </style>
 </head>
@@ -205,6 +394,63 @@
       reader.readAsDataURL(file);
     });
 
+    // Chuyển Markdown thành HTML an toàn
+    function renderMarkdown(content) {
+      if (!window.marked || !window.DOMPurify) {
+        throw new Error("Thư viện hiển thị chưa tải xong. Hãy thử tải lại trang.");
+      }
+
+      marked.setOptions({
+        breaks: true,
+        gfm: true
+      });
+
+      // Tạm bảo vệ công thức LaTeX để Markdown
+      // không làm hỏng các dấu gạch dưới trong công thức.
+      const mathBlocks = [];
+
+      let protectedText = String(content || "").replace(
+        /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g,
+        (match) => {
+          const token = `MATHPLACEHOLDER${mathBlocks.length}END`;
+          mathBlocks.push(match);
+          return token;
+        }
+      );
+
+      let html = marked.parse(protectedText);
+
+      mathBlocks.forEach((formula, index) => {
+        const token = `MATHPLACEHOLDER${index}END`;
+        const safeFormula = formula;
+        html = html.replace(
+          token,
+          `<span class="math-placeholder">${safeFormula}</span>`
+        );
+      });
+
+      // Làm sạch HTML trước khi đưa vào trang
+      return DOMPurify.sanitize(html, {
+        ADD_TAGS: ["mjx-container"],
+        ADD_ATTR: ["display", "class"]
+      });
+    }
+
+    // Hiển thị kết quả và render công thức
+    async function displayResult(content) {
+      result.innerHTML =
+        '<div class="result-heading">KẾT QUẢ PHÂN TÍCH</div>' +
+        renderMarkdown(content);
+
+      result.style.display = "block";
+
+      // Chờ MathJax tải xong rồi xử lý công thức
+      if (window.MathJax && MathJax.startup) {
+        await MathJax.startup.promise;
+        await MathJax.typesetPromise([result]);
+      }
+    }
+
     // Gửi yêu cầu giải bài
     solveBtn.addEventListener("click", async () => {
       const text = taskText.value.trim();
@@ -241,8 +487,8 @@
           );
         }
 
-        result.textContent = data.answer;
-        result.style.display = "block";
+        await displayResult(data.answer || "AI không trả về nội dung.");
+
         status.textContent =
           "Hoàn thành - " + (data.model || "Gemini");
 
