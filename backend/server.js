@@ -729,22 +729,19 @@ app.post("/api/solve", async (req, res) => {
     };
 
     // ==================================
-    // DỰ PHÒNG URL CONTEXT + GOOGLE SEARCH
+    // DỰ PHÒNG URL CONTEXT + GOOGLE 
+    // ==================================
+    // DỰ PHÒNG URL CONTEXT
     // ==================================
 
     if (pageUrl && !browserUsed) {
       requestBody.tools = [
         {
           url_context: {}
-        },
-        {
-          google_search: {}
         }
       ];
 
-      console.log(
-        "Bật dự phòng URL Context + Google Search"
-      );
+      console.log("Bật dự phòng URL Context");
     }
 
     // ==================================
