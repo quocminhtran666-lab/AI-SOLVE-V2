@@ -3,11 +3,10 @@
 
 // ======================================
 // AI SOLVE - MAIN FRONTEND CONTROLLER
-// VERSION 3.0
+// MathJax + Markdown + multi-image
 // ======================================
 
 const API_BASE = "https://ai-solve-v2.onrender.com/api";
-
 const API_SOLVE = `${API_BASE}/solve`;
 const API_EXTRACT = `${API_BASE}/extract`;
 const API_FINALIZE = `${API_BASE}/finalize`;
@@ -27,380 +26,397 @@ const result = document.getElementById("result");
 
 let selectedImages = [];
 let isProcessing = false;
+let librariesReady = null;
 
-// ======================================
-// IMAGE INPUT INITIALIZATION
-// ======================================
+// --------------------------------------
+// Load rendering libraries
+// --------------------------------------
 
-// Cho phép chọn nhiều ảnh mà không cần sửa HTML
-taskImage.multiple = true;
-taskImage.accept = "image/*";
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = [...document.scripts].find(s => s.src === src);
+    if (existing) {
+      if (existing.dataset.loaded === "true") return resolve();
+      existing.addEventListener("load", resolve, { once: true });
+      existing.addEventListener("error", reject, { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = "true";
+      resolve();
+    };
+    script.onerror = () => reject(new Error("KhÃ´ng táº£i ÄÆ°á»£c thÆ° viá»n hiá»n thá» káº¿t quáº£."));
+    document.head.appendChild(script);
+  });
+}
 
-// ======================================
-// RESULT DISPLAY
-// ======================================
+async function ensureLibraries() {
+  if (librariesReady) return librariesReady;
+  librariesReady = (async () => {
+    await loadScript("https://cdn.jsdelivr.net/npm/marked/marked.min.js");
+    await loadScript("https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js");
+    window.MathJax = {
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
+        processEscapes: true
+      },
+      options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] },
+      startup: { typeset: false }
+    };
+    await loadScript("https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js");
+  })();
+  return librariesReady;
+}
+
+// --------------------------------------
+// Result display
+// --------------------------------------
 
 function showResult(title, message) {
-  result.innerHTML = "";
-
+  result.replaceChildren();
   const heading = document.createElement("strong");
   heading.textContent = title;
-
   const paragraph = document.createElement("p");
   paragraph.textContent = message;
+  result.append(heading, paragraph);
+}
 
-  result.appendChild(heading);
-  result.appendChild(paragraph);
+function renderDiagram(json, container) {
+  if (!json || json.type !== "geometry") return false;
+
+  const vb = Array.isArray(json.viewBox) && json.viewBox.length === 4
+    ? json.viewBox : [0, 0, 400, 280];
+  const [vx, vy, vw, vh] = vb.map(Number);
+  if (![vx, vy, vw, vh].every(Number.isFinite) || vw <= 0 || vh <= 0 ||
+      vw > 2000 || vh > 2000) return false;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", vb.join(" "));
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "HÃ¬nh minh há»a hÃ¬nh há»c");
+  svg.style.cssText = "width:100%;max-width:520px;height:auto;display:block;margin:14px auto;background:#fff;border-radius:12px;";
+
+  const points = new Map();
+  (Array.isArray(json.points) ? json.points : []).forEach(p => {
+    if (p && typeof p.id === "string" && Number.isFinite(+p.x) && Number.isFinite(+p.y)) {
+      points.set(p.id, { x: +p.x, y: +p.y });
+    }
+  });
+
+  function el(name, attrs) {
+    const node = document.createElementNS(svgNS, name);
+    Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+    return node;
+  }
+
+  (Array.isArray(json.polygons) ? json.polygons : []).forEach(poly => {
+    const ids = Array.isArray(poly.points) ? poly.points : [];
+    const coords = ids.map(id => points.get(id)).filter(Boolean);
+    if (coords.length >= 3) {
+      svg.appendChild(el("polygon", {
+        points: coords.map(p => `${p.x},${p.y}`).join(" "),
+        fill: poly.fill || "rgba(59,130,246,.10)",
+        stroke: poly.stroke || "#2563eb",
+        "stroke-width": poly.strokeWidth || 2
+      }));
+    }
+  });
+
+  (Array.isArray(json.segments) ? json.segments : []).forEach(seg => {
+    const a = points.get(seg.from), b = points.get(seg.to);
+    if (a && b) svg.appendChild(el("line", {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: seg.stroke || "#2563eb",
+      "stroke-width": seg.strokeWidth || 2
+    }));
+  });
+
+  (Array.isArray(json.circles) ? json.circles : []).forEach(c => {
+    const center = points.get(c.center);
+    const radius = Number(c.radius);
+    if (center && Number.isFinite(radius) && radius > 0 && radius < 2000) {
+      svg.appendChild(el("circle", {
+        cx: center.x, cy: center.y, r: radius,
+        fill: c.fill || "none", stroke: c.stroke || "#2563eb",
+        "stroke-width": c.strokeWidth || 2
+      }));
+    }
+  });
+
+  points.forEach((p, id) => {
+    svg.appendChild(el("circle", { cx: p.x, cy: p.y, r: 3.5, fill: "#dc2626" }));
+  });
+
+  (Array.isArray(json.labels) ? json.labels : []).forEach(label => {
+    const p = points.get(label.point);
+    if (!p || typeof label.text !== "string") return;
+    const t = el("text", {
+      x: p.x + 8, y: p.y - 8, fill: "#111827",
+      "font-size": 14, "font-family": "Arial, sans-serif"
+    });
+    t.textContent = label.text.slice(0, 30);
+    svg.appendChild(t);
+  });
+
+  container.appendChild(svg);
+  return true;
 }
 
 function showFullResult(title, content) {
-  result.innerHTML = "";
+  result.replaceChildren();
 
   const heading = document.createElement("strong");
   heading.textContent = title;
 
   const output = document.createElement("div");
-  output.textContent = content;
+  output.className = "ai-solve-answer";
   output.style.cssText = `
-    width: 100%;
-    text-align: left;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    line-height: 1.8;
-    margin-top: 18px;
-    color: #f2f6ff;
-    font-size: 14px;
+    width:100%;text-align:left;overflow-wrap:anywhere;
+    line-height:1.75;margin-top:16px;color:#f2f6ff;
+    font-size:14px;white-space:normal;
   `;
 
-  result.appendChild(heading);
-  result.appendChild(output);
+  result.append(heading, output);
+
+  (async () => {
+    try {
+      await ensureLibraries();
+
+      // Extract diagram-json blocks before Markdown parsing.
+      const diagrams = [];
+      let source = String(content || "").replace(
+        /```diagram-json\s*([\s\S]*?)```/gi,
+        (_, raw) => {
+          try {
+            const parsed = JSON.parse(raw.trim());
+            const token = `AI_SOLVE_DIAGRAM_${diagrams.length}_TOKEN`;
+            diagrams.push(parsed);
+            return `\n\n${token}\n\n`;
+          } catch {
+            return "\n\n*(KhÃ´ng thá» Äá»c dá»¯ liá»u hÃ¬nh minh há»a.)*\n\n";
+          }
+        }
+      );
+
+      const html = window.marked.parse(source, { breaks: true, gfm: true });
+      output.innerHTML = window.DOMPurify.sanitize(html);
+
+      const walker = document.createTreeWalker(output, NodeFilter.SHOW_TEXT);
+      const textNodes = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+      textNodes.forEach(node => {
+        const match = node.nodeValue.match(/^AI_SOLVE_DIAGRAM_(\d+)_TOKEN$/);
+        if (!match) return;
+        const index = Number(match[1]);
+        const holder = document.createElement("div");
+        if (renderDiagram(diagrams[index], holder)) node.parentNode.replaceChild(holder, node);
+      });
+
+      if (window.MathJax?.typesetPromise) {
+        await window.MathJax.typesetPromise([output]);
+      }
+    } catch (error) {
+      console.error("Render error:", error);
+      // Fallback text display if CDN/library loading fails.
+      output.textContent = String(content || "");
+      output.style.whiteSpace = "pre-wrap";
+    }
+  })();
 }
 
-// ======================================
-// UPDATE PROGRESS
-// ======================================
+// --------------------------------------
+// Progress
+// --------------------------------------
 
 function updateProgress(message) {
-  showResult("AI SOLVE ĐANG XỬ LÝ", message);
+  showResult("AI SOLVE ÄANG Xá»¬ LÃ", message);
 }
 
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// ======================================
-// IMAGE PREVIEW
-// ======================================
+// --------------------------------------
+// Image preview
+// --------------------------------------
 
 function renderImagePreview() {
-  imagePreview.innerHTML = "";
-
+  imagePreview.replaceChildren();
   if (!selectedImages.length) return;
 
   const info = document.createElement("p");
-  info.textContent =
-    `Đã chọn ${selectedImages.length}/${MAX_IMAGES} ảnh`;
-
-  info.style.cssText = `
-    color: #42d9f5;
-    font-size: 12px;
-    margin-top: 15px;
-  `;
-
+  info.textContent = `ÄÃ£ chá»n ${selectedImages.length}/${MAX_IMAGES} áº£nh`;
+  info.style.cssText = "color:#42d9f5;font-size:12px;margin-top:15px;";
   imagePreview.appendChild(info);
 
   selectedImages.forEach((file, index) => {
     const item = document.createElement("div");
-
     item.style.cssText = `
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-top: 12px;
-      padding: 10px;
-      background: #0b1323;
-      border: 1px solid rgba(255,255,255,.08);
-      border-radius: 10px;
-      text-align: left;
+      display:flex;align-items:center;gap:12px;margin-top:12px;
+      padding:10px;background:#0b1323;border:1px solid rgba(255,255,255,.08);
+      border-radius:10px;text-align:left;
     `;
 
     const img = document.createElement("img");
     const objectUrl = URL.createObjectURL(file);
-
     img.src = objectUrl;
-    img.alt = `Ảnh đề bài ${index + 1}`;
-
-    img.style.cssText = `
-      width: 65px;
-      height: 65px;
-      object-fit: cover;
-      border-radius: 8px;
-      margin: 0;
-      flex-shrink: 0;
-    `;
-
+    img.alt = `áº¢nh Äá» bÃ i ${index + 1}`;
+    img.style.cssText = "width:65px;height:65px;object-fit:cover;border-radius:8px;flex-shrink:0;";
     img.onload = () => URL.revokeObjectURL(objectUrl);
 
     const name = document.createElement("span");
-    name.textContent = `Ảnh ${index + 1}: ${file.name}`;
+    name.textContent = `áº¢nh ${index + 1}: ${file.name}`;
+    name.style.cssText = "color:#f2f6ff;font-size:11px;overflow-wrap:anywhere;";
 
-    name.style.cssText = `
-      color: #f2f6ff;
-      font-size: 11px;
-      overflow-wrap: anywhere;
-    `;
-
-    item.appendChild(img);
-    item.appendChild(name);
-
+    item.append(img, name);
     imagePreview.appendChild(item);
   });
 }
 
-// ======================================
-// IMAGE SELECTION
-// ======================================
+taskImage.multiple = true;
+taskImage.accept = "image/*";
 
 taskImage.addEventListener("change", function () {
   const files = Array.from(this.files || []);
-
   if (!files.length) {
     selectedImages = [];
     renderImagePreview();
     return;
   }
-
   if (files.length > MAX_IMAGES) {
-    alert(`Chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`);
-
+    alert(`Chá» ÄÆ°á»£c chá»n tá»i Äa ${MAX_IMAGES} áº£nh.`);
     this.value = "";
     selectedImages = [];
     renderImagePreview();
     return;
   }
-
-  const invalidFile = files.find(file => {
-    return !file.type.startsWith("image/") ||
-      file.size > MAX_FILE_SIZE;
-  });
-
-  if (invalidFile) {
-    alert(
-      "Có ảnh không hợp lệ hoặc lớn hơn 15MB. " +
-      "Vui lòng chọn lại ảnh."
-    );
-
+  const invalid = files.find(file =>
+    !file.type.startsWith("image/") || file.size > MAX_FILE_SIZE
+  );
+  if (invalid) {
+    alert("CÃ³ áº£nh khÃ´ng há»£p lá» hoáº·c lá»n hÆ¡n 15MB. Vui lÃ²ng chá»n láº¡i áº£nh.");
     this.value = "";
     selectedImages = [];
     renderImagePreview();
     return;
   }
-
   selectedImages = files;
-
   renderImagePreview();
 });
 
-// ======================================
-// LOAD IMAGE
-// ======================================
+// --------------------------------------
+// Image processing
+// --------------------------------------
 
 function loadImage(file) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
-
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
       resolve(img);
     };
-
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error("Không thể đọc một ảnh đã chọn."));
+      reject(new Error("KhÃ´ng thá» Äá»c má»t áº£nh ÄÃ£ chá»n."));
     };
-
     img.src = objectUrl;
   });
 }
 
-// ======================================
-// COMPRESS IMAGE TO BASE64
-// ======================================
-
 async function convertImageToBase64(file) {
   const img = await loadImage(file);
-
   const width = img.naturalWidth;
   const height = img.naturalHeight;
+  if (!width || !height) throw new Error("áº¢nh khÃ´ng cÃ³ kÃ­ch thÆ°á»c há»£p lá».");
 
-  if (!width || !height) {
-    throw new Error("Ảnh không có kích thước hợp lệ.");
-  }
-
-  const scale = Math.min(
-    1,
-    MAX_IMAGE_DIMENSION / Math.max(width, height)
-  );
-
+  const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(width, height));
   const canvas = document.createElement("canvas");
-
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
 
   const ctx = canvas.getContext("2d");
-
-  if (!ctx) {
-    throw new Error("Không thể xử lý ảnh trên thiết bị.");
-  }
-
-  ctx.drawImage(
-    img,
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
+  if (!ctx) throw new Error("KhÃ´ng thá» xá»­ lÃ½ áº£nh trÃªn thiáº¿t bá».");
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
   const base64 = canvas.toDataURL("image/jpeg", IMAGE_QUALITY);
-
   if (!base64 || base64.length < 100) {
-    throw new Error("Không thể chuyển ảnh sang định dạng gửi đi.");
+    throw new Error("KhÃ´ng thá» chuyá»n áº£nh sang Äá»nh dáº¡ng gá»­i Äi.");
   }
-
   return base64;
 }
 
-// ======================================
-// API REQUEST
-// ======================================
+// --------------------------------------
+// API requests
+// --------------------------------------
 
 async function postJSON(url, body) {
   const response = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
 
   let data;
-
   try {
     data = await response.json();
   } catch {
-    throw new Error("Máy chủ trả về dữ liệu không hợp lệ.");
+    throw new Error("MÃ¡y chá»§ tráº£ vá» dá»¯ liá»u khÃ´ng há»£p lá».");
   }
-
   if (!response.ok || !data.success) {
-    throw new Error(
-      data.message || `Lỗi máy chủ HTTP ${response.status}.`
-    );
+    throw new Error(data.message || `Lá»i mÃ¡y chá»§ HTTP ${response.status}.`);
   }
-
   return data;
 }
 
-// ======================================
-// EXTRACT ONE IMAGE BATCH
-// ======================================
-
 async function extractBatch(files, batchNumber, totalBatches) {
   const images = [];
+  for (const file of files) images.push(await convertImageToBase64(file));
 
-  for (let i = 0; i < files.length; i++) {
-    const imageData = await convertImageToBase64(files[i]);
-    images.push(imageData);
-  }
-
-  const data = await postJSON(API_EXTRACT, {
-    images,
-    batchNumber,
-    totalBatches
-  });
-
+  const data = await postJSON(API_EXTRACT, { images, batchNumber, totalBatches });
   if (!data.extractedText) {
-    throw new Error(
-      `Nhóm ảnh ${batchNumber} không trích xuất được nội dung.`
-    );
+    throw new Error(`NhÃ³m áº£nh ${batchNumber} khÃ´ng trÃ­ch xuáº¥t ÄÆ°á»£c ná»i dung.`);
   }
-
   return data.extractedText;
 }
-
-// ======================================
-// EXTRACT ALL IMAGES
-// ======================================
 
 async function extractAllImages(files) {
   const totalBatches = Math.ceil(files.length / BATCH_SIZE);
   const extractedParts = [];
 
   for (let i = 0; i < totalBatches; i++) {
-    const start = i * BATCH_SIZE;
-    const batch = files.slice(start, start + BATCH_SIZE);
+    const batch = files.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE);
+    updateProgress(`Äang Äá»c nhÃ³m áº£nh ${i + 1}/${totalBatches}...`);
 
-    updateProgress(
-      `Đang đọc nhóm ảnh ${i + 1}/${totalBatches}...`
-    );
+    const extractedText = await extractBatch(batch, i + 1, totalBatches);
+    extractedParts.push(`\n\n========== NHÃM áº¢NH ${i + 1} ==========\n\n${extractedText}`);
 
-    const extractedText = await extractBatch(
-      batch,
-      i + 1,
-      totalBatches
-    );
-
-    extractedParts.push(
-      `\n\n========== NHÓM ẢNH ${i + 1} ==========\n\n` +
-      extractedText
-    );
-
-    // Tránh gửi yêu cầu quá sát nhau
-    if (i < totalBatches - 1) {
-      await delay(800);
-    }
+    if (i < totalBatches - 1) await delay(800);
   }
-
   return extractedParts.join("\n\n");
 }
 
-// ======================================
-// FINALIZE ALL QUESTIONS
-// ======================================
-
 async function finalizeQuestions(text, extractedText) {
-  updateProgress(
-    "Đã đọc xong ảnh. Đang ghép toàn bộ câu hỏi và giải đề..."
-  );
-
-  const data = await postJSON(API_FINALIZE, {
-    text,
-    extractedText
-  });
-
+  updateProgress("ÄÃ£ Äá»c xong áº£nh. Äang tá»ng há»£p vÃ  giáº£i Äá»...");
+  const data = await postJSON(API_FINALIZE, { text, extractedText });
   return data.answer;
 }
-
-// ======================================
-// SOLVE TEXT OR URL
-// ======================================
 
 async function solveTextOrUrl(text, link) {
-  updateProgress(
-    "Đang gửi nội dung đến Gemini..."
-  );
-
-  const data = await postJSON(API_SOLVE, {
-    text,
-    url: link
-  });
-
+  updateProgress("Äang gá»­i ná»i dung Äáº¿n AI SOLVE...");
+  const data = await postJSON(API_SOLVE, { text, url: link });
   return data.answer;
 }
 
-// ======================================
-// MAIN SOLVE FUNCTION
-// ======================================
+// --------------------------------------
+// Main solve
+// --------------------------------------
 
 async function solveTask() {
   if (isProcessing) return;
@@ -410,81 +426,48 @@ async function solveTask() {
   const files = selectedImages.slice();
 
   if (!text && !link && !files.length) {
-    alert("Hãy nhập đề bài, đường link hoặc tải ảnh.");
+    alert("HÃ£y nháº­p Äá» bÃ i, ÄÆ°á»ng link hoáº·c táº£i áº£nh.");
     return;
   }
-
   if (files.length > MAX_IMAGES) {
-    alert(`Chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`);
+    alert(`Chá» ÄÆ°á»£c chá»n tá»i Äa ${MAX_IMAGES} áº£nh.`);
     return;
   }
 
   isProcessing = true;
   solveBtn.disabled = true;
-  solveBtn.textContent = "ĐANG XỬ LÝ...";
+  solveBtn.textContent = "ÄANG Xá»¬ LÃ...";
 
   try {
-    let answer = "";
-
-    // Trường hợp có ảnh
-    if (files.length > 0) {
+    let answer;
+    if (files.length) {
       const extractedText = await extractAllImages(files);
-
-      // Kiểm tra giới hạn nội dung trước khi gửi
       if (extractedText.length > 145000) {
-        throw new Error(
-          "Nội dung trích xuất quá dài. " +
-          "Vui lòng giảm số ảnh hoặc chia đề thành nhiều phần."
-        );
+        throw new Error("Ná»i dung trÃ­ch xuáº¥t quÃ¡ dÃ i. Vui lÃ²ng giáº£m sá» áº£nh hoáº·c chia Äá» thÃ nh nhiá»u pháº§n.");
       }
-
-      // Ghép đề và giải một lần
       answer = await finalizeQuestions(
-        text + (link ? `\n\nĐường link tham khảo: ${link}` : ""),
+        text + (link ? `\n\nÄÆ°á»ng link tham kháº£o: ${link}` : ""),
         extractedText
       );
-
     } else {
-      // Trường hợp chỉ có văn bản hoặc link
       answer = await solveTextOrUrl(text, link);
     }
 
-    if (!answer) {
-      throw new Error("Gemini không trả về lời giải.");
-    }
-
-    showFullResult(
-      "KẾT QUẢ GIẢI BÀI",
-      answer
-    );
-
+    if (!answer) throw new Error("AI SOLVE khÃ´ng tráº£ vá» lá»i giáº£i.");
+    showFullResult("Káº¾T QUáº¢ GIáº¢I BÃI", answer);
   } catch (error) {
     console.error("AI SOLVE ERROR:", error);
-
-    showResult(
-      "KHÔNG THỂ XỬ LÝ",
-      error.message || "Đã xảy ra lỗi kết nối."
-    );
-
+    showResult("KHÃNG THá» Xá»¬ LÃ", error.message || "ÄÃ£ xáº£y ra lá»i káº¿t ná»i.");
   } finally {
     isProcessing = false;
     solveBtn.disabled = false;
-    solveBtn.textContent = "✦ PHÂN TÍCH BÀI TẬP";
+    solveBtn.textContent = "â¦ PHÃN TÃCH BÃI Táº¬P";
   }
 }
 
-// ======================================
-// SOLVE BUTTON
-// ======================================
-
 solveBtn.addEventListener("click", solveTask);
 
-// ======================================
-// INITIALIZE
-// ======================================
-
-console.log("AI SOLVE MAIN VERSION 3.0 READY");
+console.log("AI SOLVE MAIN VERSION READY");
 console.log("Multi-image support:", MAX_IMAGES);
 console.log("Batch size:", BATCH_SIZE);
-console.log("Image extraction:", API_EXTRACT);
-console.log("Final synthesis:", API_FINALIZE);
+console.log("MathJax + Markdown rendering: enabled");
