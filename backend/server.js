@@ -769,7 +769,10 @@ app.post("/api/solve", async (req, res) => {
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("Gemini API error:", data);
+console.error(
+  "GEMINI FULL ERROR:",
+  JSON.stringify(data, null, 2)
+);
 
       return res.status(502).json({
         success: false,
