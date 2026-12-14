@@ -1,10 +1,9 @@
 
-
 "use strict";
 
 // ======================================
-// AI SOLVE - MAIN FRONTEND CONTROLLER
-// UTF-8 FIXED VERSION
+// AI SOLVE - SHARED FRONTEND CONTROLLER
+// JavaScript + Java file reading
 // MathJax + Markdown + multi-image
 // ======================================
 
@@ -16,19 +15,135 @@ const API_FINALIZE = `${API_BASE}/finalize`;
 const MAX_IMAGES = 50;
 const BATCH_SIZE = 10;
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
+const MAX_CODE_SIZE = 500 * 1024;
 const MAX_IMAGE_DIMENSION = 1600;
 const IMAGE_QUALITY = 0.78;
 
 const taskLink = document.getElementById("taskLink");
 const taskText = document.getElementById("taskText");
 const taskImage = document.getElementById("taskImage");
-const imagePreview = document.getElementById("imagePreview");
+const imagePreview =
+  document.getElementById("imagePreview") ||
+  document.getElementById("previewList");
+
 const solveBtn = document.getElementById("solveBtn");
 const result = document.getElementById("result");
 
 let selectedImages = [];
+let selectedCodeFile = null;
 let isProcessing = false;
 let librariesReady = null;
+
+// --------------------------------------
+// Create code file picker
+// --------------------------------------
+
+function createCodeFilePicker() {
+  if (!taskImage || document.getElementById("taskCodeFile")) return;
+
+  const wrapper = document.createElement("div");
+
+  wrapper.id = "codeFileWrapper";
+
+  wrapper.style.cssText = `
+    margin-top:15px;
+    padding:14px;
+    background:#0b1323;
+    border:1px solid rgba(66,217,245,.3);
+    border-radius:12px;
+    text-align:left;
+  `;
+
+  const label = document.createElement("label");
+
+  label.htmlFor = "taskCodeFile";
+  label.textContent = "TẢI FILE MÃ NGUỒN (.JS / .JAVA)";
+
+  label.style.cssText = `
+    display:block;
+    color:#42d9f5;
+    font-size:13px;
+    font-weight:bold;
+    margin-bottom:10px;
+  `;
+
+  const input = document.createElement("input");
+
+  input.type = "file";
+  input.id = "taskCodeFile";
+  input.accept = ".js,.java,text/javascript,text/x-java-source";
+
+  input.style.cssText = `
+    display:block;
+    width:100%;
+    color:#f2f6ff;
+    font-size:12px;
+  `;
+
+  const hint = document.createElement("p");
+
+  hint.textContent =
+    "Hỗ trợ Java và JavaScript. Dung lượng tối đa 500KB.";
+
+  hint.style.cssText = `
+    color:#9caec5;
+    font-size:11px;
+    margin:9px 0 0;
+  `;
+
+  const preview = document.createElement("p");
+
+  preview.id = "codeFileInfo";
+
+  preview.style.cssText = `
+    color:#42d9f5;
+    font-size:12px;
+    overflow-wrap:anywhere;
+    margin:10px 0 0;
+  `;
+
+  wrapper.append(label, input, hint, preview);
+
+  const imageParent = taskImage.parentElement;
+
+  if (imageParent) {
+    imageParent.insertAdjacentElement("afterend", wrapper);
+  } else {
+    document.body.appendChild(wrapper);
+  }
+
+  input.addEventListener("change", function () {
+    const file = this.files && this.files[0];
+
+    selectedCodeFile = null;
+    preview.textContent = "";
+
+    if (!file) return;
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (!["js", "java"].includes(extension)) {
+      alert("Chỉ hỗ trợ file .js và .java.");
+
+      this.value = "";
+      return;
+    }
+
+    if (file.size > MAX_CODE_SIZE) {
+      alert("File mã nguồn không được vượt quá 500KB.");
+
+      this.value = "";
+      return;
+    }
+
+    selectedCodeFile = file;
+
+    preview.textContent =
+      `Đã chọn: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+  });
+}
+
+createCodeFilePicker();
 
 // --------------------------------------
 // Load rendering libraries
@@ -39,15 +154,34 @@ function loadScript(src) {
     const existing = [...document.scripts].find(s => s.src === src);
 
     if (existing) {
-      if (existing.dataset.loaded === "true") return resolve();
-      existing.addEventListener("load", resolve, { once: true });
+      if (existing.dataset.loaded === "true") {
+        resolve();
+        return;
+      }
+
+      if (existing.dataset.loading === "true") {
+        existing.addEventListener("load", resolve, { once: true });
+        existing.addEventListener("error", reject, { once: true });
+        return;
+      }
+
+      existing.dataset.loading = "true";
+
+      existing.addEventListener("load", () => {
+        existing.dataset.loaded = "true";
+        resolve();
+      }, { once: true });
+
       existing.addEventListener("error", reject, { once: true });
+
       return;
     }
 
     const script = document.createElement("script");
+
     script.src = src;
     script.async = true;
+    script.dataset.loading = "true";
 
     script.onload = () => {
       script.dataset.loaded = "true";
@@ -66,8 +200,13 @@ async function ensureLibraries() {
   if (librariesReady) return librariesReady;
 
   librariesReady = (async () => {
-    await loadScript("https://cdn.jsdelivr.net/npm/marked/marked.min.js");
-    await loadScript("https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js");
+    await loadScript(
+      "https://cdn.jsdelivr.net/npm/marked/marked.min.js"
+    );
+
+    await loadScript(
+      "https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"
+    );
 
     window.MathJax = {
       tex: {
@@ -83,7 +222,9 @@ async function ensureLibraries() {
       startup: { typeset: false }
     };
 
-    await loadScript("https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js");
+    await loadScript(
+      "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"
+    );
   })();
 
   return librariesReady;
@@ -198,7 +339,7 @@ function renderDiagram(json, container) {
     }
   });
 
-  points.forEach((p, id) => {
+  points.forEach(p => {
     svg.appendChild(el("circle", {
       cx: p.x,
       cy: p.y,
@@ -333,6 +474,8 @@ function delay(ms) {
 // --------------------------------------
 
 function renderImagePreview() {
+  if (!imagePreview) return;
+
   imagePreview.replaceChildren();
 
   if (!selectedImages.length) return;
@@ -385,45 +528,47 @@ function renderImagePreview() {
   });
 }
 
-taskImage.multiple = true;
-taskImage.accept = "image/*";
+if (taskImage) {
+  taskImage.multiple = true;
+  taskImage.accept = "image/*";
 
-taskImage.addEventListener("change", function () {
-  const files = Array.from(this.files || []);
+  taskImage.addEventListener("change", function () {
+    const files = Array.from(this.files || []);
 
-  if (!files.length) {
-    selectedImages = [];
-    renderImagePreview();
-    return;
-  }
+    if (!files.length) {
+      selectedImages = [];
+      renderImagePreview();
+      return;
+    }
 
-  if (files.length > MAX_IMAGES) {
-    alert(`Chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`);
-    this.value = "";
-    selectedImages = [];
-    renderImagePreview();
-    return;
-  }
+    if (files.length > MAX_IMAGES) {
+      alert(`Chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`);
+      this.value = "";
+      selectedImages = [];
+      renderImagePreview();
+      return;
+    }
 
-  const invalid = files.find(file =>
-    !file.type.startsWith("image/") ||
-    file.size > MAX_FILE_SIZE
-  );
-
-  if (invalid) {
-    alert(
-      "Có ảnh không hợp lệ hoặc lớn hơn 15MB. Vui lòng chọn lại ảnh."
+    const invalid = files.find(file =>
+      !file.type.startsWith("image/") ||
+      file.size > MAX_FILE_SIZE
     );
 
-    this.value = "";
-    selectedImages = [];
-    renderImagePreview();
-    return;
-  }
+    if (invalid) {
+      alert(
+        "Có ảnh không hợp lệ hoặc lớn hơn 15MB. Vui lòng chọn lại ảnh."
+      );
 
-  selectedImages = files;
-  renderImagePreview();
-});
+      this.value = "";
+      selectedImages = [];
+      renderImagePreview();
+      return;
+    }
+
+    selectedImages = files;
+    renderImagePreview();
+  });
+}
 
 // --------------------------------------
 // Image processing
@@ -483,6 +628,35 @@ async function convertImageToBase64(file) {
   }
 
   return base64;
+}
+
+// --------------------------------------
+// Read code file
+// --------------------------------------
+
+async function readCodeFile(file) {
+  if (!file) return null;
+
+  const extension = file.name.split(".").pop().toLowerCase();
+
+  if (!["js", "java"].includes(extension)) {
+    throw new Error("Chỉ hỗ trợ file JavaScript (.js) và Java (.java).");
+  }
+
+  if (file.size > MAX_CODE_SIZE) {
+    throw new Error("File mã nguồn vượt quá giới hạn 500KB.");
+  }
+
+  const code = await file.text();
+
+  if (!code.trim()) {
+    throw new Error("File mã nguồn đang trống.");
+  }
+
+  return {
+    code,
+    fileName: file.name
+  };
 }
 
 // --------------------------------------
@@ -582,13 +756,34 @@ async function finalizeQuestions(text, extractedText) {
   return data.answer;
 }
 
-async function solveTextOrUrl(text, link) {
+async function solveTextOrUrl(text, link, codeFile = null, images = []) {
   updateProgress("Đang gửi nội dung đến AI SOLVE...");
 
-  const data = await postJSON(API_SOLVE, {
+  const body = {
     text,
     url: link
-  });
+  };
+
+  if (codeFile) {
+    body.code = codeFile.code;
+    body.fileName = codeFile.fileName;
+  }
+
+  if (images.length) {
+    body.images = [];
+
+    for (let i = 0; i < images.length; i++) {
+      updateProgress(
+        `Đang chuẩn bị ảnh ${i + 1}/${images.length}...`
+      );
+
+      body.images.push(
+        await convertImageToBase64(images[i])
+      );
+    }
+  }
+
+  const data = await postJSON(API_SOLVE, body);
 
   return data.answer;
 }
@@ -600,17 +795,27 @@ async function solveTextOrUrl(text, link) {
 async function solveTask() {
   if (isProcessing) return;
 
-  const text = taskText.value.trim();
-  const link = taskLink.value.trim();
+  const text = taskText ? taskText.value.trim() : "";
+  const link = taskLink ? taskLink.value.trim() : "";
   const files = selectedImages.slice();
+  const codeFile = selectedCodeFile;
 
-  if (!text && !link && !files.length) {
-    alert("Hãy nhập đề bài, đường link hoặc tải ảnh.");
+  if (!text && !link && !files.length && !codeFile) {
+    alert("Hãy nhập đề bài, đường link hoặc tải ảnh/file mã nguồn.");
     return;
   }
 
   if (files.length > MAX_IMAGES) {
     alert(`Chỉ được chọn tối đa ${MAX_IMAGES} ảnh.`);
+    return;
+  }
+
+  // Khi có file mã nguồn và ảnh:
+  // /api/solve nhận tối đa 10 ảnh cùng file mã nguồn.
+  if (codeFile && files.length > 10) {
+    alert(
+      "Khi gửi kèm file mã nguồn, anh chỉ có thể gửi tối đa 10 ảnh trong cùng một lần. Hãy giảm số ảnh hoặc xử lý riêng."
+    );
     return;
   }
 
@@ -621,7 +826,21 @@ async function solveTask() {
   try {
     let answer;
 
-    if (files.length) {
+    const codeData = await readCodeFile(codeFile);
+
+    if (codeData) {
+      updateProgress(
+        `Đang đọc file mã nguồn ${codeData.fileName}...`
+      );
+
+      answer = await solveTextOrUrl(
+        text,
+        link,
+        codeData,
+        files
+      );
+
+    } else if (files.length) {
       const extractedText = await extractAllImages(files);
 
       if (extractedText.length > 145000) {
@@ -638,6 +857,7 @@ async function solveTask() {
         ),
         extractedText
       );
+
     } else {
       answer = await solveTextOrUrl(text, link);
     }
@@ -663,9 +883,12 @@ async function solveTask() {
   }
 }
 
-solveBtn.addEventListener("click", solveTask);
+if (solveBtn) {
+  solveBtn.addEventListener("click", solveTask);
+}
 
-console.log("AI SOLVE MAIN VERSION READY");
+console.log("AI SOLVE SHARED FRONTEND READY");
 console.log("Multi-image support:", MAX_IMAGES);
 console.log("Batch size:", BATCH_SIZE);
+console.log("Java + JavaScript file reading: enabled");
 console.log("MathJax + Markdown rendering: enabled");
