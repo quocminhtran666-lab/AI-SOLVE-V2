@@ -1,554 +1,151 @@
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827">
-  <title>AI SOLVE</title>
-
-  <script>
-    window.MathJax = {
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        processEscapes: true
-      },
-      options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
-      },
-      chtml: { scale: 1, matchFontHeight: false },
-      startup: { typeset: false }
-    };
-  </script>
-
-  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-
-  <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      padding: 18px;
-      font-family: Inter, -apple-system, BlinkMacSystemFont,
-        "Segoe UI", Roboto, Arial, sans-serif;
-      background: #101827;
-      color: #f1f5f9;
-      line-height: 1.6;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 720px;
-      margin: auto;
-    }
-
-    h1 {
-      text-align: center;
-      color: #60a5fa;
-      font-size: 30px;
-      margin: 10px 0 5px;
-      letter-spacing: 1px;
-    }
-
-    .subtitle {
-      text-align: center;
-      color: #aab6ca;
-      margin: 0 0 25px;
-      font-size: 14px;
-    }
-
-    .panel {
-      background: #1c293b;
-      padding: 18px;
-      border-radius: 14px;
-      margin-bottom: 16px;
-      border: 1px solid #293b52;
-    }
-
-    label {
-      display: block;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: #dbeafe;
-    }
-
-    textarea, input {
-      width: 100%;
-      padding: 13px;
-      border: 1px solid #40516a;
-      border-radius: 9px;
-      background: #101827;
-      color: white;
-      font-size: 16px;
-      font-family: inherit;
-      outline: none;
-    }
-
-    textarea {
-      min-height: 120px;
-      resize: vertical;
-    }
-
-    textarea:focus, input:focus {
-      border-color: #60a5fa;
-    }
-
-    input { margin-bottom: 10px; }
-
-    input[type="file"] {
-      background: transparent;
-      border: none;
-      padding: 5px 0;
-      font-size: 14px;
-    }
-
-    button {
-      width: 100%;
-      padding: 15px;
-      border: none;
-      border-radius: 10px;
-      background: #3b82f6;
-      color: white;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-
-    button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    #status {
-      text-align: center;
-      color: #93c5fd;
-      margin-top: 15px;
-      font-size: 14px;
-      white-space: pre-line;
-    }
-
-    #result {
-      display: none;
-      margin-top: 20px;
-      padding: 20px;
-      border-radius: 14px;
-      background: #1c293b;
-      border: 1px solid #33465e;
-      color: #f1f5f9;
-      font-size: 16px;
-      line-height: 1.85;
-      overflow-wrap: anywhere;
-    }
-
-    #result h1, #result h2, #result h3, #result h4 {
-      text-align: left;
-      color: #93c5fd;
-      margin: 22px 0 10px;
-      letter-spacing: 0;
-    }
-
-    #result h1 { font-size: 23px; }
-    #result h2 { font-size: 21px; }
-    #result h3 { font-size: 18px; }
-    #result p { margin: 10px 0; }
-    #result strong { color: #bfdbfe; }
-
-    #result ul, #result ol {
-      padding-left: 25px;
-      margin: 10px 0;
-    }
-
-    #result li { margin: 6px 0; }
-
-    #result blockquote {
-      margin: 14px 0;
-      padding: 10px 14px;
-      border-left: 4px solid #60a5fa;
-      background: #263950;
-      border-radius: 5px;
-    }
-
-    #result hr {
-      border: none;
-      border-top: 1px solid #40516a;
-      margin: 20px 0;
-    }
-
-    #result table {
-      border-collapse: collapse;
-      width: 100%;
-      min-width: 420px;
-      margin: 14px 0;
-      font-size: 14px;
-    }
-
-    #result th, #result td {
-      border: 1px solid #40516a;
-      padding: 9px;
-      text-align: left;
-    }
-
-    #result th {
-      background: #263950;
-      color: #bfdbfe;
-    }
-
-    #result pre {
-      background: #101827;
-      padding: 12px;
-      border-radius: 8px;
-      overflow-x: auto;
-    }
-
-    #result code {
-      background: #101827;
-      padding: 2px 5px;
-      border-radius: 4px;
-      font-size: 0.9em;
-    }
-
-    #result pre code { padding: 0; }
-
-    #result mjx-container {
-      color: #ffffff !important;
-      max-width: 100%;
-    }
-
-    #result mjx-container[display="true"] {
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding: 10px 0;
-      margin: 14px 0 !important;
-    }
-
-    .result-heading {
-      color: #60a5fa;
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 15px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid #40516a;
-    }
-
-    #imageInfo {
-      color: #93c5fd;
-      font-size: 13px;
-      margin-top: 8px;
-    }
-
-    #previewList {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    #previewList img {
-      width: 100%;
-      height: 85px;
-      object-fit: cover;
-      border-radius: 7px;
-      border: 1px solid #40516a;
-    }
-
-    .hint {
-      color: #aab6ca;
-      font-size: 13px;
-      margin-top: 5px;
-    }
-
-    @media (max-width: 480px) {
-      body { padding: 12px; }
-      #result { padding: 15px; font-size: 15px; }
-      h1 { font-size: 27px; }
-      #previewList { grid-template-columns: repeat(3, 1fr); }
-    }
-  </style>
+  <meta name="theme-color" content="#0b1020">
+  <title>AI SOLVE - Trợ lý học tập</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-<div class="container">
 
-  <h1>AI SOLVE</h1>
-  <p class="subtitle">Trợ lý giải bài tập thông minh - SMART MODE</p>
+  <header class="header">
+    <a class="logo" href="#">
+      <span class="logo-icon">✦</span>
+      <span>AI <b>SOLVE</b></span>
+    </a>
+    <span class="status"><i></i> SYSTEM ONLINE</span>
+  </header>
 
-  <div class="panel">
-    <label>1. Nhập đề bài</label>
-    <textarea id="taskText" placeholder="Nhập nội dung bài tập tại đây..."></textarea>
-  </div>
+  <main class="container">
 
-  <div class="panel">
-    <label>2. Dán link bài tập công khai</label>
-    <input type="url" id="taskLink" placeholder="https://example.com/bai-tap">
-  </div>
+    <section class="hero">
+      <div class="tag">AI HOMEWORK ASSISTANT</div>
+      <h1>Giải bài tập<br><span>thông minh hơn.</span></h1>
+      <p>Phân tích, giải thích và hỗ trợ xử lý bài tập bằng trí tuệ nhân tạo.</p>
+    </section>
 
-  <div class="panel">
-    <label>3. Tải ảnh đề bài</label>
-    <input
-      type="file"
-      id="taskImage"
-      accept="image/jpeg,image/png,image/webp"
-      multiple
-    >
-    <div class="hint">Có thể chọn tối đa 50 ảnh. Hệ thống tự chia mỗi lượt 10 ảnh.</div>
-    <div id="imageInfo">Chưa chọn ảnh.</div>
-    <div id="previewList"></div>
-  </div>
+    <section class="workspace">
 
-  <button id="solveBtn">PHÂN TÍCH ĐỀ BÀI</button>
+      <div class="section-heading">
+        <div>
+          <h2>Bài tập của bạn</h2>
+          <p>Nhập liên kết hoặc cung cấp nội dung đề bài.</p>
+        </div>
+        <span class="step">01 / INPUT</span>
+      </div>
 
-  <div id="status"></div>
-  <div id="result"></div>
+      <label for="taskLink">LIÊN KẾT BÀI TẬP OLM</label>
+      <div class="link-box">
+        <span>↗</span>
+        <input
+          id="taskLink"
+          type="url"
+          placeholder="https://olm.vn/..."
+        >
+      </div>
 
-</div>
+      <div class="divider"><span>HOẶC NHẬP ĐỀ BÀI</span></div>
 
-<script>
-  const API_URL = "https://ai-solve-v2.onrender.com/api/solve";
+      <label for="taskText">NỘI DUNG CÂU HỎI</label>
+      <textarea
+        id="taskText"
+        placeholder="Dán nội dung bài tập vào đây..."
+      ></textarea>
 
-  const taskText = document.getElementById("taskText");
-  const taskLink = document.getElementById("taskLink");
-  const taskImage = document.getElementById("taskImage");
-  const previewList = document.getElementById("previewList");
-  const imageInfo = document.getElementById("imageInfo");
-  const solveBtn = document.getElementById("solveBtn");
-  const status = document.getElementById("status");
-  const result = document.getElementById("result");
+      <label class="upload-area" for="taskImage">
+        <span class="upload-icon">＋</span>
+        <strong>Tải ảnh đề bài</strong>
+        <small>Chọn tối đa 50 ảnh từ thiết bị của bạn</small>
+        <input
+          id="taskImage"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+        >
+      </label>
 
-  const MAX_IMAGES = 50;
-  const BATCH_SIZE = 10;
-  const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
+      <div class="image-info" id="imageInfo">
+        Chưa chọn ảnh.
+      </div>
 
-  let selectedFiles = [];
+      <div id="imagePreview" class="image-preview"></div>
 
-  taskImage.addEventListener("change", () => {
-    selectedFiles = Array.from(taskImage.files || []);
-    previewList.innerHTML = "";
+      <p class="hint">
+        Hệ thống tự chia ảnh thành từng nhóm, mỗi nhóm tối đa 10 ảnh.
+        Dung lượng tối đa 6MB cho mỗi ảnh.
+      </p>
 
-    if (selectedFiles.length > MAX_IMAGES) {
-      alert("Chỉ được chọn tối đa 50 ảnh.");
-      selectedFiles = [];
-      taskImage.value = "";
-      imageInfo.textContent = "Chưa chọn ảnh.";
-      return;
-    }
+      <button id="solveBtn" class="solve-button">
+        <span>✦</span> PHÂN TÍCH BÀI TẬP
+      </button>
 
-    for (const file of selectedFiles) {
-      if (!file.type.startsWith("image/")) {
-        alert("Có tệp không phải ảnh.");
-        selectedFiles = [];
-        taskImage.value = "";
-        imageInfo.textContent = "Chưa chọn ảnh.";
-        return;
-      }
+      <p id="status" class="status-message"></p>
 
-      if (file.size > MAX_IMAGE_SIZE) {
-        alert("Ảnh " + file.name + " vượt quá 6MB.");
-        selectedFiles = [];
-        taskImage.value = "";
-        imageInfo.textContent = "Chưa chọn ảnh.";
-        return;
-      }
-    }
+      <p class="notice">
+        AI sẽ hỗ trợ phân tích nội dung được cung cấp.
+        Dán link không đồng nghĩa với việc AI đã truy cập được OLM.
+      </p>
 
-    imageInfo.textContent =
-      "Đã chọn " + selectedFiles.length + "/50 ảnh.";
+    </section>
 
-    selectedFiles.forEach((file) => {
-      const img = document.createElement("img");
-      const objectURL = URL.createObjectURL(file);
-      img.src = objectURL;
-      img.alt = file.name;
-      img.onload = () => URL.revokeObjectURL(objectURL);
-      previewList.appendChild(img);
-    });
-  });
+    <section class="result-section">
+      <div class="section-heading">
+        <div>
+          <h2>Kết quả phân tích</h2>
+          <p>Lời giải sẽ xuất hiện tại đây.</p>
+        </div>
+        <span class="step">02 / RESULT</span>
+      </div>
 
-  // Nén ảnh trước khi gửi để giảm dung lượng dữ liệu.
-  function compressImage(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
+      <div id="result" class="result-box">
+        <div class="empty-icon">✧</div>
+        <strong>Chưa có kết quả</strong>
+        <p>Hãy cung cấp đề bài để bắt đầu.</p>
+      </div>
+    </section>
 
-      reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    <section class="workflow">
+      <h2>Quy trình AI SOLVE</h2>
 
-      reader.onload = () => {
-        const img = new Image();
+      <div class="workflow-item">
+        <span>01</span>
+        <div>
+          <strong>Tiếp nhận đề bài</strong>
+          <small>Link, văn bản hoặc hình ảnh.</small>
+        </div>
+      </div>
 
-        img.onerror = () => reject(new Error("Ảnh không hợp lệ."));
+      <div class="workflow-item">
+        <span>02</span>
+        <div>
+          <strong>AI phân tích</strong>
+          <small>Nhận diện và giải quyết câu hỏi.</small>
+        </div>
+      </div>
 
-        img.onload = () => {
-          const maxDimension = 1600;
-          const ratio = Math.min(
-            1,
-            maxDimension / Math.max(img.width, img.height)
-          );
+      <div class="workflow-item">
+        <span>03</span>
+        <div>
+          <strong>Kiểm tra kết quả</strong>
+          <small>Người dùng xem lại trước khi sử dụng.</small>
+        </div>
+      </div>
+    </section>
 
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * ratio);
-          canvas.height = Math.round(img.height * ratio);
+  </main>
 
-          const ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  <footer>
+    <div class="logo">
+      <span class="logo-icon">✦</span> AI <b>SOLVE</b>
+    </div>
+    <p>SMARTER LEARNING WITH AI</p>
+    <small>Version 1.0 · 2026</small>
+  </footer>
 
-          resolve(canvas.toDataURL("image/jpeg", 0.78));
-        };
-
-        img.src = reader.result;
-      };
-
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function renderMarkdown(content) {
-    if (!window.marked || !window.DOMPurify) {
-      throw new Error("Thư viện hiển thị chưa tải xong. Hãy tải lại trang.");
-    }
-
-    marked.setOptions({ breaks: true, gfm: true });
-
-    const mathBlocks = [];
-
-    let protectedText = String(content || "").replace(
-      /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+?\$/g,
-      (match) => {
-        const token = `MATHPLACEHOLDER${mathBlocks.length}END`;
-        mathBlocks.push(match);
-        return token;
-      }
-    );
-
-    let html = marked.parse(protectedText);
-
-    mathBlocks.forEach((formula, index) => {
-      html = html.replace(
-        `MATHPLACEHOLDER${index}END`,
-        `<span>${formula}</span>`
-      );
-    });
-
-    return DOMPurify.sanitize(html);
-  }
-
-  async function displayResult(content) {
-    result.innerHTML =
-      '<div class="result-heading">KẾT QUẢ PHÂN TÍCH</div>' +
-      renderMarkdown(content);
-
-    result.style.display = "block";
-
-    if (window.MathJax && MathJax.startup) {
-      await MathJax.startup.promise;
-      await MathJax.typesetPromise([result]);
-    }
-  }
-
-  async function sendBatch(images, text, url) {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: text || "",
-        url: url || "",
-        images: images
-      })
-    });
-
-    let data;
-
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error("Backend trả về dữ liệu không hợp lệ.");
-    }
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message || "Không thể xử lý nhóm ảnh.");
-    }
-
-    return data;
-  }
-
-  solveBtn.addEventListener("click", async () => {
-    const text = taskText.value.trim();
-    const url = taskLink.value.trim();
-
-    if (!text && !url && selectedFiles.length === 0) {
-      alert("Hãy nhập đề bài, link hoặc tải ảnh.");
-      return;
-    }
-
-    solveBtn.disabled = true;
-    solveBtn.textContent = "ĐANG PHÂN TÍCH...";
-    result.style.display = "none";
-
-    try {
-      let answers = [];
-
-      if (selectedFiles.length === 0) {
-        status.textContent = "Đang gửi đề bài lên AI SOLVE...";
-
-        const data = await sendBatch([], text, url);
-        answers.push(data.answer || "Không có kết quả.");
-      } else {
-        const totalBatches = Math.ceil(
-          selectedFiles.length / BATCH_SIZE
-        );
-
-        for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
-          const start = batchIndex * BATCH_SIZE;
-          const batchFiles = selectedFiles.slice(
-            start,
-            start + BATCH_SIZE
-          );
-
-          status.textContent =
-            "Đang xử lý nhóm " + (batchIndex + 1) +
-            "/" + totalBatches +
-            " (" + batchFiles.length + " ảnh)...";
-
-          const compressedImages = await Promise.all(
-            batchFiles.map(compressImage)
-          );
-
-          // Chỉ gửi text và URL ở nhóm đầu tiên để tránh lặp lại.
-          const data = await sendBatch(
-            compressedImages,
-            batchIndex === 0 ? text : "",
-            batchIndex === 0 ? url : ""
-          );
-
-          answers.push(
-            "## KẾT QUẢ NHÓM " + (batchIndex + 1) + "\n\n" +
-            (data.answer || "Nhóm này không có kết quả.")
-          );
-        }
-      }
-
-      status.textContent = "Đang ghép kết quả các nhóm...";
-
-      const finalAnswer = answers.join("\n\n---\n\n");
-
-      await displayResult(finalAnswer);
-
-      status.textContent =
-        "Hoàn thành! Đã xử lý " +
-        selectedFiles.length +
-        " ảnh bằng Gemini.";
-
-    } catch (error) {
-      status.textContent = "Có lỗi xảy ra.";
-      result.textContent = error.message;
-      result.style.display = "block";
-
-    } finally {
-      solveBtn.disabled = false;
-      solveBtn.textContent = "PHÂN TÍCH ĐỀ BÀI";
-    }
-  });
-</script>
+  <script src="script.js"></script>
 </body>
 </html>
